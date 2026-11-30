@@ -88,6 +88,7 @@ th{background:var(--soft);font-size:12px;color:var(--muted);font-weight:600;posi
       <button class="pri" style="width:100%" onclick="doLogin()">دخول</button>
     </div>
     <div id="loginMsg" style="margin-top:10px"></div>
+    <button class="ghost" style="width:100%;margin-top:12px" onclick="startView()">👁 مشاهدة فقط بدون تسجيل</button>
   </div>
 </div>
 
@@ -98,8 +99,8 @@ th{background:var(--soft);font-size:12px;color:var(--muted);font-weight:600;posi
     <div class="sp"></div>
     <span class="who" id="sync"></span>
     <button onclick="load()">↻</button>
-    <button onclick="pinDialog()">🔑</button>
-    <button onclick="logout()">خروج</button>
+    <button id="btnPin" onclick="pinDialog()">🔑</button>
+    <button id="btnOut" onclick="logout()">خروج</button>
   </header>
   <nav id="nav"></nav>
   <main>
@@ -188,6 +189,7 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const MODELS={ZMX:{name:'زيمكس',hex:'#1f5fbf'},SHN:{name:'شينراي',hex:'#0d7a55'}};
 const CATS={cover:'كساوي',foam:'فوم',chassis:'شاسيهات'};
 const ROLES={admin:'مدير',warehouse:'أمين مخزن',factory:'المصنع',line:'خط الإنتاج'};
+const VIEWER_LBL='مشاهدة فقط';
 const ST={pending:'معلق',approved:'معتمد',rejected:'مرفوض',cancelled:'ملغي'};
 const TY={in:'إضافة',out:'صرف'};
 const $=s=>document.querySelector(s);
@@ -197,6 +199,7 @@ const today=()=>new Date().toLocaleDateString('en-CA');
 const ERR={LOGIN_FAILED:'الاسم أو الرقم السري غير صحيح',LOCKED:'محاولات كثيرة — انتظر 10 دقائق',NOT_ALLOWED:'غير مسموح',NOT_PENDING:'الطلب لم يعد معلقاً',
   BAD_INPUT:'بيانات غير مكتملة (الرقم السري 4 أرقام على الأقل)',NO_LINES:'لا توجد سطور',ALREADY_SETUP:'تم الإعداد من قبل',SELF_LOCKOUT:'لا يمكنك إلغاء صلاحية المدير لنفسك'};
 
+let VIEW=location.hash==='#view';
 let TOKEN=localStorage.getItem('wh_token'), ME=null, ITEMS=[], ITEM={}, MOVES=[], tab=null, logDays=30;
 
 async function rpc(fn,args={}){
@@ -232,7 +235,10 @@ async function doLogin(){
 }
 $('#lgPin').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
 function start(d){TOKEN=d.token;localStorage.setItem('wh_token',TOKEN);localStorage.setItem('wh_last',d.name);boot();}
-async function logout(){try{await rpc('wh_logout',{p_token:TOKEN})}catch(e){}toLogin();}
+async function logout(){
+  if(VIEW){VIEW=false;history.replaceState(null,'',location.pathname+location.search);TOKEN?boot():toLogin();return}
+  try{await rpc('wh_logout',{p_token:TOKEN})}catch(e){}toLogin();}
+function startView(){VIEW=true;history.replaceState(null,'','#view');boot();}
 async function pinDialog(){
   const o=prompt('الرقم السري الحالي');if(o===null)return;const n=prompt('الرقم السري الجديد (4 أرقام على الأقل)');if(!n)return;
   try{await rpc('wh_change_pin',{p_token:TOKEN,p_old:o,p_new:n});alert('✔ تم التغيير')}catch(e){alert(errText(e))}
@@ -241,7 +247,7 @@ async function pinDialog(){
 /* ---------- state ---------- */
 async function load(){
   try{
-    const d=await rpc('wh_state',{p_token:TOKEN,p_days:logDays});
+    const d=VIEW?await rpc('wh_public_state',{p_days:logDays}):await rpc('wh_state',{p_token:TOKEN,p_days:logDays});
     ME=d.me;ITEMS=d.items||[];ITEM=Object.fromEntries(ITEMS.map(i=>[i.id,i]));MOVES=d.moves||[];
     $('#sync').textContent='⟳ '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
     renderNav();render();
@@ -250,14 +256,16 @@ async function load(){
 const isWh=()=>ME&&(ME.role==='admin'||ME.role==='warehouse');
 function boot(){
   $('#loginView').classList.add('hide');$('#appView').classList.remove('hide');tab=null;
+  $('#btnPin').classList.toggle('hide',VIEW);$('#btnOut').textContent=VIEW?'دخول':'خروج';
   load();clearInterval(window._poll);window._poll=setInterval(()=>{if(!document.hidden)load()},20000);
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TOKEN&&ME)load()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(TOKEN||VIEW)&&ME)load()});
 
 /* ---------- nav ---------- */
 function tabsFor(){
   const pend=MOVES.filter(m=>m.status==='pending').length;
   const t=[];
+  if(ME.role==='viewer')return [['bal','الأرصدة'],['log','السجل']];
   if(isWh())t.push(['pending',`الطلبات ${pend?`<span class="badge">${pend}</span>`:''}`],['new','حركة جديدة']);
   else t.push(['new',ME.role==='factory'?'توريد للمخزن':'طلب صرف'],['pending',`طلباتي ${pend?`<span class="badge">${pend}</span>`:''}`]);
   t.push(['bal','الأرصدة'],['log','السجل']);
@@ -265,7 +273,7 @@ function tabsFor(){
   return t;
 }
 function renderNav(){
-  $('#who').textContent=`${ME.name} · ${ROLES[ME.role]}`;
+  $('#who').textContent=ME.role==='viewer'?'👁 '+VIEWER_LBL:`${ME.name} · ${ROLES[ME.role]}`;
   const t=tabsFor();if(!tab||!t.some(x=>x[0]===tab))tab=t[0][0];
   $('#nav').innerHTML=t.map(([k,l])=>`<button data-t="${k}" class="${k===tab?'on':''}">${l}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderNav();render()});
@@ -465,7 +473,7 @@ async function saveUser(){
   catch(e){$('#uMsg').innerHTML=`<div class="err">${esc(/duplicate|unique/i.test(e.message)?'الاسم موجود':errText(e))}</div>`}
 }
 
-TOKEN?boot():toLogin();
+(VIEW||TOKEN)?boot():toLogin();
 </script>
 </body>
 </html>
