@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مخزن النصف مصنع</title>
+<style>
+:root{--bg:#f3f4f1;--panel:#fff;--ink:#1d2421;--muted:#6b736f;--line:#e2e5e0;--soft:#f7f8f6;
+  --zmx:#1f5fbf;--shn:#0d7a55;--shared:#7a4fb8;--ok:#2e8b57;--warn:#d08a00;--bad:#c0392b;--accent:#22313f;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{background:var(--accent);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sp{flex:1}
+header .who{font-size:13px;opacity:.9}
+header button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
+nav{display:flex;gap:2px;padding:0 12px;background:var(--accent);overflow-x:auto}
+nav button{background:transparent;color:#cfd8dc;border:0;border-radius:8px 8px 0 0;padding:10px 14px;font-weight:600;white-space:nowrap}
+nav button.on{background:var(--bg);color:var(--ink)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;margin-right:4px}
+main{padding:14px;max-width:1300px;margin:auto}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:7px 14px}
+button.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.in{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.out{background:var(--bad);color:#fff;border-color:var(--bad)}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:14px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:800px){.g4{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.g2{grid-template-columns:1fr}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.kpi .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--muted);font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 13px;font-size:13px;cursor:pointer;user-select:none}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th{background:var(--soft);font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0}
+.num{font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap}
+.code{font-family:Consolas,monospace;font-size:11px;color:var(--muted);direction:ltr;unicode-bidi:embed}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.t-in{background:#e8f5ee;color:var(--ok)}.t-out{background:#fdecea;color:var(--bad)}
+.t-pending{background:#fff4e0;color:#8a5a00}.t-approved{background:#e8f5ee;color:var(--ok)}.t-rejected{background:#fdecea;color:var(--bad)}.t-cancelled{background:#eceff1;color:#607d8b}
+.t-ZMX{background:#e6eefb;color:var(--zmx)}.t-SHN{background:#e3f4ec;color:var(--shn)}
+.s-bad{color:var(--bad)}.s-warn{color:var(--warn)}.s-ok{color:var(--ok)}
+.scroll{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.muted{color:var(--muted)}
+.err{background:#fdecea;border:1px solid #f5c2bd;color:#8e2b21;border-radius:8px;padding:9px 12px}
+.okmsg{background:#e8f5ee;border:1px solid #b9dfc9;color:#1d6b43;border-radius:8px;padding:9px 12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:9px 20px;font-weight:700;background:#fff}
+.seg button.on.in{background:var(--ok);color:#fff}.seg button.on.out{background:var(--bad);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
+.card .hd{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;flex-wrap:wrap}
+.card .hd .big{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.card .bd{border-top:1px solid var(--line);padding:10px 12px;display:none}
+.card.open .bd{display:block}
+.model{border-top:4px solid var(--c)}
+.model .big{font-size:38px;font-weight:800;color:var(--c);font-variant-numeric:tabular-nums}
+.bar{height:8px;background:#eef0ec;border-radius:6px;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%}
+.hide{display:none!important}
+.login{max-width:360px;margin:8vh auto}
+.login input,.login select{width:100%}
+.sp{flex:1}
+</style>
+</head>
+<body>
+<div id="loginView" class="hide">
+  <div class="login panel">
+    <h2 style="font-size:18px">مخزن النصف مصنع</h2>
+    <div id="setupBox" class="hide">
+      <div class="fld" style="margin-bottom:10px"><label>اسم المدير</label><input id="suName"></div>
+      <div class="fld" style="margin-bottom:10px"><label>رقم سري (4 أرقام أو أكثر)</label><input id="suPin" type="password" inputmode="numeric"></div>
+      <div class="fld" style="margin-bottom:14px"><label>تأكيد الرقم السري</label><input id="suPin2" type="password" inputmode="numeric"></div>
+      <button class="pri" style="width:100%" onclick="doSetup()">إنشاء</button>
+    </div>
+    <div id="loginBox" class="hide">
+      <div class="fld" style="margin-bottom:10px"><label>الاسم</label><select id="lgName"></select></div>
+      <div class="fld" style="margin-bottom:14px"><label>الرقم السري</label><input id="lgPin" type="password" inputmode="numeric"></div>
+      <button class="pri" style="width:100%" onclick="doLogin()">دخول</button>
+    </div>
+    <div id="loginMsg" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<div id="appView" class="hide">
+  <header>
+    <h1>مخزن النصف مصنع</h1>
+    <span class="who" id="who"></span>
+    <div class="sp"></div>
+    <span class="who" id="sync"></span>
+    <button onclick="load()">↻</button>
+    <button onclick="pinDialog()">🔑</button>
+    <button onclick="logout()">خروج</button>
+  </header>
+  <nav id="nav"></nav>
+  <main>
+    <section id="t-pending"></section>
+    <section id="t-new">
+      <div class="panel">
+        <div class="row" style="margin-bottom:12px">
+          <div class="seg" id="mvType"><button data-v="in" class="in">＋ إضافة</button><button data-v="out" class="out">－ صرف</button></div>
+          <div class="fld"><label>التاريخ</label><input type="date" id="mvDate"></div>
+          <div class="fld"><label>رقم الإذن</label><input id="mvDoc" style="width:110px"></div>
+          <div class="fld"><label id="mvPartyLbl">الجهة</label><input id="mvParty" style="width:150px"></div>
+          <div class="fld" style="flex:1;min-width:150px"><label>ملاحظات</label><input id="mvNote"></div>
+        </div>
+        <div class="grid g2">
+          <div class="panel" style="margin:0;background:var(--soft)">
+            <h2>صنف</h2>
+            <div class="chips" id="pkModel" style="margin-bottom:8px"></div>
+            <div class="chips" id="pkCat" style="margin-bottom:8px"></div>
+            <input id="pkSearch" placeholder="🔍 بحث" style="width:100%;margin-bottom:6px">
+            <select id="pkItem" style="width:100%;margin-bottom:8px"></select>
+            <div class="row"><div class="fld"><label>الكمية</label><input id="pkQty" type="number" min="1" style="width:110px"></div>
+              <button class="pri" onclick="addLine()">＋ إضافة</button><span class="muted" id="pkInfo"></span></div>
+          </div>
+          <div class="panel" style="margin:0;background:var(--soft)">
+            <h2>طقم كامل</h2>
+            <div class="chips" id="kitModel" style="margin-bottom:8px"></div>
+            <div class="chips" id="kitCats" style="margin-bottom:8px"></div>
+            <div class="row"><div class="fld"><label>عدد الأطقم</label><input id="kitN" type="number" min="1" value="10" style="width:110px"></div>
+              <button class="pri" onclick="addKit()">تحميل الطقم</button></div>
+          </div>
+        </div>
+        <div class="scroll" style="margin-top:12px;max-height:45vh"><table id="lines"></table></div>
+        <div id="mvMsg" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="mvSave" style="padding:10px 28px;font-weight:700" onclick="saveMove()"></button>
+          <button class="ghost" onclick="lines=[];renderLines()">مسح</button>
+          <div class="sp"></div><b id="mvSum"></b>
+        </div>
+      </div>
+    </section>
+    <section id="t-bal">
+      <div class="grid g2" id="modelCards"></div>
+      <div class="grid g4" id="kpis" style="margin:12px 0"></div>
+      <div class="panel">
+        <div class="row" style="margin-bottom:10px">
+          <div class="chips" id="fModel"></div><div class="chips" id="fCat"></div><div class="sp"></div>
+          <label class="chip"><input type="checkbox" id="fLow" style="vertical-align:middle"> الناقص</label>
+          <input id="fSearch" placeholder="🔍 بحث" style="width:180px">
+        </div>
+        <div class="scroll"><table id="balTable"></table></div>
+      </div>
+    </section>
+    <section id="t-log">
+      <div class="panel">
+        <div class="row" style="margin-bottom:10px">
+          <div class="chips" id="lgType"></div><div class="chips" id="lgStatus"></div><div class="sp"></div>
+          <div class="fld"><label>آخر (يوم)</label><select id="lgDays"><option>30</option><option>90</option><option>365</option></select></div>
+          <input id="lgQ" placeholder="🔍 بحث" style="width:160px">
+          <button onclick="exportLog()">⬇ Excel</button>
+        </div>
+        <div id="lgInfo" class="muted" style="margin-bottom:8px"></div>
+        <div id="logList"></div>
+      </div>
+    </section>
+    <section id="t-users">
+      <div class="panel">
+        <h2>مستخدم</h2>
+        <div class="row">
+          <input type="hidden" id="uId">
+          <div class="fld"><label>الاسم</label><input id="uName" style="width:170px"></div>
+          <div class="fld"><label>الدور</label><select id="uRole"></select></div>
+          <div class="fld"><label>رقم سري</label><input id="uPin" type="password" inputmode="numeric" style="width:120px" placeholder="بدون تغيير"></div>
+          <label class="chip"><input type="checkbox" id="uActive" checked style="vertical-align:middle"> نشط</label>
+          <button class="pri" onclick="saveUser()">حفظ</button><button class="ghost" onclick="editUser()">جديد</button>
+        </div>
+        <div id="uMsg" style="margin-top:10px"></div>
+      </div>
+      <div class="panel"><table id="usersTable"></table></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const SB_URL='https://rvlnsfubdukwcoauwayu.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2bG5zZnViZHVrd2NvYXV3YXl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAwMTM1ODUsImV4cCI6MjEwNTU4OTU4NX0.TuwlCUJKU2Kb71iCKc7NjKqC165hMvwyaWquCSsNa4A';
+const MODELS={ZMX:{name:'زيمكس',hex:'#1f5fbf'},SHN:{name:'شينراي',hex:'#0d7a55'}};
+const CATS={cover:'كساوي',foam:'فوم',chassis:'شاسيهات'};
+const ROLES={admin:'مدير',warehouse:'أمين مخزن',factory:'المصنع',line:'خط الإنتاج'};
+const ST={pending:'معلق',approved:'معتمد',rejected:'مرفوض',cancelled:'ملغي'};
+const TY={in:'إضافة',out:'صرف'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US');
+const today=()=>new Date().toLocaleDateString('en-CA');
+const ERR={LOGIN_FAILED:'الاسم أو الرقم السري غير صحيح',LOCKED:'محاولات كثيرة — انتظر 10 دقائق',NOT_ALLOWED:'غير مسموح',NOT_PENDING:'الطلب لم يعد معلقاً',
+  BAD_INPUT:'بيانات غير مكتملة (الرقم السري 4 أرقام على الأقل)',NO_LINES:'لا توجد سطور',ALREADY_SETUP:'تم الإعداد من قبل',SELF_LOCKOUT:'لا يمكنك إلغاء صلاحية المدير لنفسك'};
+
+let TOKEN=localStorage.getItem('wh_token'), ME=null, ITEMS=[], ITEM={}, MOVES=[], tab=null, logDays=30;
+
+async function rpc(fn,args={}){
+  const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+  const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok){const m=(d&&d.message)||('HTTP '+r.status);if(m==='SESSION'){toLogin();}throw new Error(m);}
+  if(d&&d.error)throw new Error(d.error);
+  return d;
+}
+function errText(e){const m=String(e.message||e);
+  if(m.startsWith('INSUFFICIENT:'))return '⛔ الرصيد لا يكفي: '+m.slice(13).split(',').map(id=>ITEM[id]?ITEM[id].name:id).join(' · ');
+  if(m==='Failed to fetch')return 'لا يوجد اتصال بالإنترنت';
+  return ERR[m]||m;}
+
+/* ---------- login ---------- */
+async function toLogin(){
+  TOKEN=null;localStorage.removeItem('wh_token');clearInterval(window._poll);
+  $('#appView').classList.add('hide');$('#loginView').classList.remove('hide');$('#loginMsg').innerHTML='';
+  try{const d=await rpc('wh_names');
+    $('#setupBox').classList.toggle('hide',!d.setup);$('#loginBox').classList.toggle('hide',d.setup);
+    $('#lgName').innerHTML=d.names.map(n=>`<option>${esc(n)}</option>`).join('');
+    const last=localStorage.getItem('wh_last');if(last&&d.names.includes(last))$('#lgName').value=last;
+  }catch(e){$('#loginMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`}
+}
+async function doSetup(){
+  const n=$('#suName').value.trim(),p=$('#suPin').value;
+  if(p!==$('#suPin2').value){$('#loginMsg').innerHTML='<div class="err">الرقم السري غير متطابق</div>';return}
+  try{const d=await rpc('wh_setup',{p_name:n,p_pin:p});start(d)}catch(e){$('#loginMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`}
+}
+async function doLogin(){
+  try{const d=await rpc('wh_login',{p_name:$('#lgName').value,p_pin:$('#lgPin').value});$('#lgPin').value='';start(d)}
+  catch(e){$('#loginMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`}
+}
+$('#lgPin').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+function start(d){TOKEN=d.token;localStorage.setItem('wh_token',TOKEN);localStorage.setItem('wh_last',d.name);boot();}
+async function logout(){try{await rpc('wh_logout',{p_token:TOKEN})}catch(e){}toLogin();}
+async function pinDialog(){
+  const o=prompt('الرقم السري الحالي');if(o===null)return;const n=prompt('الرقم السري الجديد (4 أرقام على الأقل)');if(!n)return;
+  try{await rpc('wh_change_pin',{p_token:TOKEN,p_old:o,p_new:n});alert('✔ تم التغيير')}catch(e){alert(errText(e))}
+}
+
+/* ---------- state ---------- */
+async function load(){
+  try{
+    const d=await rpc('wh_state',{p_token:TOKEN,p_days:logDays});
+    ME=d.me;ITEMS=d.items||[];ITEM=Object.fromEntries(ITEMS.map(i=>[i.id,i]));MOVES=d.moves||[];
+    $('#sync').textContent='⟳ '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+    renderNav();render();
+  }catch(e){$('#sync').textContent='⚠ '+errText(e)}
+}
+const isWh=()=>ME&&(ME.role==='admin'||ME.role==='warehouse');
+function boot(){
+  $('#loginView').classList.add('hide');$('#appView').classList.remove('hide');tab=null;
+  load();clearInterval(window._poll);window._poll=setInterval(()=>{if(!document.hidden)load()},20000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TOKEN&&ME)load()});
+
+/* ---------- nav ---------- */
+function tabsFor(){
+  const pend=MOVES.filter(m=>m.status==='pending').length;
+  const t=[];
+  if(isWh())t.push(['pending',`الطلبات ${pend?`<span class="badge">${pend}</span>`:''}`],['new','حركة جديدة']);
+  else t.push(['new',ME.role==='factory'?'توريد للمخزن':'طلب صرف'],['pending',`طلباتي ${pend?`<span class="badge">${pend}</span>`:''}`]);
+  t.push(['bal','الأرصدة'],['log','السجل']);
+  if(ME.role==='admin')t.push(['users','المستخدمين']);
+  return t;
+}
+function renderNav(){
+  $('#who').textContent=`${ME.name} · ${ROLES[ME.role]}`;
+  const t=tabsFor();if(!tab||!t.some(x=>x[0]===tab))tab=t[0][0];
+  $('#nav').innerHTML=t.map(([k,l])=>`<button data-t="${k}" class="${k===tab?'on':''}">${l}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderNav();render()});
+}
+function render(){
+  document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='t-'+tab));
+  ({pending:renderPending,new:renderNew,bal:renderBal,log:renderLog,users:renderUsers})[tab]();
+}
+function chipRow(el,opts,cur,cb){el.innerHTML=opts.map(([v,l])=>`<span class="chip ${v===cur?'on':''}" data-v="${v}">${l}</span>`).join('');
+  el.querySelectorAll('.chip').forEach(c=>c.onclick=()=>cb(c.dataset.v));}
+
+/* ---------- helpers ---------- */
+const usedIn=it=>Object.keys(MODELS).filter(m=>it.use[m]>0);
+const avail=it=>it.bal;
+function cover(it){const o={};usedIn(it).forEach(m=>o[m]=Math.floor(Math.max(0,it.bal)/it.use[m]));return o}
+function minCov(it){const v=Object.values(cover(it));return v.length?Math.min(...v):Infinity}
+function status(it){const c=minCov(it);if(it.bal<=0)return['bad','نفد'];if(c<20)return['bad','حرج'];if(c<50)return['warn','منخفض'];return['ok','آمن']}
+function capacity(m){let best=Infinity,lim=[];ITEMS.filter(i=>i.kit&&i.use[m]>0).forEach(it=>{const c=Math.floor(Math.max(0,it.bal)/it.use[m]);lim.push({it,c});best=Math.min(best,c)});lim.sort((a,b)=>a.c-b.c);return{n:best===Infinity?0:best,lim}}
+const tagM=it=>usedIn(it).map(m=>`<span class="tag t-${m}">${MODELS[m].name} ×${fmt(it.use[m])}</span>`).join(' ');
+const ago=t=>{const d=new Date(t);return d.toLocaleDateString('en-CA')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})};
+const total=m=>(m.lines||[]).reduce((a,l)=>a+(+l.q),0);
+
+/* ---------- pending / my requests ---------- */
+let openCards=new Set();
+function renderPending(){
+  const mine=!isWh();
+  let list=MOVES.filter(m=>m.status==='pending');
+  let recent=mine?MOVES.filter(m=>m.status!=='pending'&&m.by_name===ME.name).slice(0,15):[];
+  if(mine)list=list.filter(m=>m.by_name===ME.name);
+  const pin=list.filter(m=>m.type==='in').length,pout=list.filter(m=>m.type==='out').length;
+  let html=`<div class="grid g4" style="margin-bottom:12px">
+    <div class="kpi"><div class="v">${list.length}</div><div class="l">معلق</div></div>
+    <div class="kpi"><div class="v s-ok">${pin}</div><div class="l">إضافة</div></div>
+    <div class="kpi"><div class="v s-bad">${pout}</div><div class="l">صرف</div></div>
+    <div class="kpi"><div class="v">${fmt(list.reduce((a,m)=>a+total(m),0))}</div><div class="l">قطعة</div></div></div>`;
+  html+=list.map(m=>moveCard(m,true)).join('')||'<div class="panel muted" style="text-align:center">0</div>';
+  if(recent.length)html+='<h2 style="font-size:14px;margin:16px 0 8px">آخر طلباتي</h2>'+recent.map(m=>moveCard(m,false)).join('');
+  $('#t-pending').innerHTML=html;
+}
+function moveCard(m,actions){
+  let short=0;
+  const rows=(m.lines||[]).map(l=>{const it=ITEM[l.i]||{name:l.i,code:'',bal:0};const after=m.status==='pending'?(m.type==='in'?it.bal+(+l.q):it.bal-(+l.q)):null;
+    if(after!==null&&after<0)short++;
+    return `<tr style="${after!==null&&after<0?'background:#fdecea':''}"><td>${esc(it.name)} <span class="code">${esc(it.code)}</span></td><td class="num"><b>${fmt(l.q)}</b></td>${m.status==='pending'?`<td class="num">${fmt(it.bal)}</td><td class="num ${after<0?'s-bad':''}"><b>${fmt(after)}</b></td>`:''}</tr>`}).join('');
+  const canDecide=actions&&isWh()&&m.status==='pending';
+  const canCancel=actions&&m.status==='pending'&&m.by_name===ME.name;
+  return `<div class="card ${openCards.has(m.id)?'open':''}" id="mv${m.id}">
+    <div class="hd" onclick="toggleCard(${m.id})">
+      <span class="tag t-${m.type}">${TY[m.type]}</span><span class="tag t-${m.status}">${ST[m.status]}</span>
+      <span class="big">${fmt(total(m))}</span><span class="muted">قطعة · ${(m.lines||[]).length} صنف</span>
+      ${short?`<span class="tag t-rejected">⛔ ${short}</span>`:''}
+      <div class="sp"></div>
+      <span class="muted" style="font-size:12px">#${m.id}${m.doc_no?' · إذن '+esc(m.doc_no):''} · ${esc(m.by_name)} · ${ago(m.created_at)}</span>
+    </div>
+    <div class="bd">
+      ${m.party||m.note?`<div class="muted" style="margin-bottom:6px">${esc([m.party,m.note].filter(Boolean).join(' · '))}</div>`:''}
+      ${m.reason?`<div class="err" style="margin-bottom:6px">${esc(m.reason)}</div>`:''}
+      ${m.dec_name&&m.status!=='pending'?`<div class="muted" style="font-size:12px;margin-bottom:6px">${ST[m.status]}: ${esc(m.dec_name)} · ${ago(m.decided_at)}</div>`:''}
+      <table><thead><tr><th>الصنف</th><th class="num">الكمية</th>${m.status==='pending'?'<th class="num">الرصيد</th><th class="num">بعد</th>':''}</tr></thead><tbody>${rows}</tbody></table>
+      <div class="row" style="margin-top:10px">
+        ${canDecide?`<button class="in" onclick="decide(${m.id},true)" ${short&&m.type==='out'?'disabled':''}>✔ اعتماد</button><button class="out" onclick="decide(${m.id},false)">✕ رفض</button>`:''}
+        ${canCancel?`<button onclick="cancelMove(${m.id})">إلغاء الطلب</button>`:''}
+        <span id="cm${m.id}"></span>
+      </div>
+    </div></div>`;
+}
+function toggleCard(id){openCards.has(id)?openCards.delete(id):openCards.add(id);document.getElementById('mv'+id).classList.toggle('open')}
+async function decide(id,ok){
+  let reason='';if(!ok){reason=prompt('سبب الرفض');if(reason===null)return;}
+  try{await rpc('wh_decide',{p_token:TOKEN,p_move:id,p_approve:ok,p_reason:reason});openCards.delete(id);await load()}
+  catch(e){const el=document.getElementById('cm'+id);if(el)el.innerHTML=`<span class="s-bad">${esc(errText(e))}</span>`;else alert(errText(e))}
+}
+async function cancelMove(id){if(!confirm('إلغاء الطلب #'+id+'؟'))return;try{await rpc('wh_cancel',{p_token:TOKEN,p_move:id});await load()}catch(e){alert(errText(e))}}
+
+/* ---------- new movement ---------- */
+let mvType=null,lines=[],pkModel='ZMX',pkCat='cover',kitM='ZMX',kitC=new Set(['cover','foam','chassis']);
+document.querySelectorAll('#mvType button').forEach(b=>b.onclick=()=>{mvType=b.dataset.v;$('#mvParty').value='';renderNew()});
+function renderNew(){
+  if(!isWh())mvType=ME.role==='factory'?'in':'out';else if(!mvType)mvType='out';
+  $('#mvType').classList.toggle('hide',!isWh());
+  document.querySelectorAll('#mvType button').forEach(b=>b.classList.toggle('on',b.dataset.v===mvType));
+  $('#mvPartyLbl').textContent=mvType==='in'?'من':'إلى';
+  if(!$('#mvParty').value)$('#mvParty').value=mvType==='in'?'المصنع':'خط الإنتاج';
+  if(!$('#mvDate').value)$('#mvDate').value=today();
+  const lbl=isWh()?(mvType==='in'?'حفظ الإضافة':'حفظ الصرف'):(mvType==='in'?'إرسال التوريد للاعتماد':'إرسال طلب الصرف للاعتماد');
+  $('#mvSave').textContent=lbl;$('#mvSave').className=mvType;
+  chipRow($('#pkModel'),[['ZMX','زيمكس'],['SHN','شينراي'],['all','الكل']],pkModel,v=>{pkModel=v;renderPicker()});
+  chipRow($('#pkCat'),[['cover','كساوي'],['foam','فوم'],['chassis','شاسيهات'],['all','الكل']],pkCat,v=>{pkCat=v;renderPicker()});
+  chipRow($('#kitModel'),[['ZMX','زيمكس'],['SHN','شينراي']],kitM,v=>{kitM=v;renderNew()});
+  $('#kitCats').innerHTML=Object.entries(CATS).map(([c,l])=>`<span class="chip ${kitC.has(c)?'on':''}" data-c="${c}">${l}</span>`).join('');
+  $('#kitCats').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{kitC.has(c.dataset.c)?kitC.delete(c.dataset.c):kitC.add(c.dataset.c);renderNew()});
+  renderPicker();renderLines();
+}
+function renderPicker(){
+  chipRow($('#pkModel'),[['ZMX','زيمكس'],['SHN','شينراي'],['all','الكل']],pkModel,v=>{pkModel=v;renderPicker()});
+  chipRow($('#pkCat'),[['cover','كساوي'],['foam','فوم'],['chassis','شاسيهات'],['all','الكل']],pkCat,v=>{pkCat=v;renderPicker()});
+  const q=$('#pkSearch').value.trim().toLowerCase(),prev=$('#pkItem').value;
+  const list=ITEMS.filter(i=>(pkModel==='all'||i.use[pkModel]>0)&&(pkCat==='all'||i.cat===pkCat)&&(!q||i.name.toLowerCase().includes(q)||i.code.toLowerCase().includes(q)));
+  $('#pkItem').innerHTML=`<option value="">— ${list.length} —</option>`+list.map(i=>`<option value="${i.id}">${esc(i.name)} — ${fmt(i.bal)}</option>`).join('');
+  if(list.some(i=>i.id===prev))$('#pkItem').value=prev;pkInfo();
+}
+$('#pkSearch').addEventListener('input',renderPicker);
+function pkInfo(){const it=ITEM[$('#pkItem').value];$('#pkInfo').innerHTML=it?`رصيد <b>${fmt(it.bal)}</b>${it.res?` · محجوز <b class="s-warn">${fmt(it.res)}</b>`:''}`:''}
+$('#pkItem').addEventListener('change',()=>{pkInfo();if($('#pkItem').value)$('#pkQty').focus()});
+$('#pkQty').addEventListener('keydown',e=>{if(e.key==='Enter')addLine()});
+function pushLine(id,q,src){const l=lines.find(x=>x.id===id);if(l){l.q+=q;if(src&&!l.src.includes(src))l.src+=(l.src?' + ':'')+src}else lines.push({id,q,src})}
+function addLine(){const id=$('#pkItem').value,q=+$('#pkQty').value;
+  if(!ITEM[id]||!(q>0)){$('#mvMsg').innerHTML='<div class="err">اختر الصنف والكمية</div>';return}
+  pushLine(id,q,'');$('#pkQty').value='';$('#pkItem').value='';$('#mvMsg').innerHTML='';pkInfo();renderLines();}
+function addKit(){const n=+$('#kitN').value;if(!(n>0))return;
+  ITEMS.filter(i=>i.kit&&i.use[kitM]>0&&kitC.has(i.cat)).forEach(i=>pushLine(i.id,i.use[kitM]*n,`${n} طقم ${MODELS[kitM].name}`));
+  if(!$('#mvNote').value)$('#mvNote').value=`${n} طقم ${MODELS[kitM].name}`;renderLines();}
+function renderLines(){
+  let bad=0,tot=0;
+  let html=`<thead><tr><th>#</th><th>الصنف</th><th class="num">الرصيد</th><th class="num">الكمية</th><th class="num">بعد</th><th></th></tr></thead><tbody>`;
+  lines.forEach((l,k)=>{const it=ITEM[l.id];const after=it.bal+(mvType==='in'?l.q:-l.q);const neg=after<0;if(neg)bad++;tot+=l.q;
+    html+=`<tr style="${neg?'background:#fdecea':''}"><td>${k+1}</td><td>${esc(it.name)}<div class="muted" style="font-size:11px">${esc(l.src)}</div></td><td class="num">${fmt(it.bal)}</td>
+    <td class="num"><input type="number" min="0" value="${l.q}" style="width:90px" onchange="lines[${k}].q=+this.value;renderLines()"></td>
+    <td class="num ${neg?'s-bad':''}"><b>${fmt(after)}</b></td><td><button class="ghost" onclick="lines.splice(${k},1);renderLines()">✕</button></td></tr>`});
+  if(!lines.length)html+='<tr><td colspan="6" class="muted" style="text-align:center;padding:20px">0</td></tr>';
+  $('#lines').innerHTML=html+'</tbody>';
+  $('#mvSum').textContent=lines.length?`${lines.length} صنف · ${fmt(tot)} قطعة`:'';
+  $('#mvSave').disabled=!lines.length||(bad&&mvType==='out'&&isWh());
+  if(bad&&mvType==='out')$('#mvMsg').innerHTML=`<div class="err">⛔ ${bad} صنف رصيده لا يكفي</div>`;
+  else if($('#mvMsg').innerHTML.includes('⛔'))$('#mvMsg').innerHTML='';
+}
+async function saveMove(){
+  const ls=lines.filter(l=>l.q>0).map(l=>({i:l.id,q:l.q}));if(!ls.length)return;
+  $('#mvSave').disabled=true;
+  try{const r=await rpc('wh_create_move',{p_token:TOKEN,p_type:mvType,p_doc:$('#mvDoc').value.trim(),p_party:$('#mvParty').value.trim(),p_note:$('#mvNote').value.trim(),p_date:$('#mvDate').value||today(),p_lines:ls});
+    lines=[];$('#mvDoc').value='';$('#mvNote').value='';
+    $('#mvMsg').innerHTML=`<div class="okmsg">✔ #${r.id} · ${ST[r.status]} · ${ls.length} صنف</div>`;await load();}
+  catch(e){$('#mvMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`;$('#mvSave').disabled=false}
+}
+
+/* ---------- balances ---------- */
+let fModel='all',fCat='all';
+function renderBal(){
+  $('#modelCards').innerHTML=Object.entries(MODELS).map(([m,M])=>{const cap=capacity(m);
+    return `<div class="kpi model" style="--c:${M.hex}"><b>${M.name}</b><div class="big">${fmt(cap.n)} <span style="font-size:14px">طقم</span></div>
+    <table style="font-size:12.5px"><tbody>${cap.lim.slice(0,4).map(l=>`<tr><td>${esc(l.it.name)}</td><td class="num">${fmt(l.it.bal)}</td><td class="num"><b class="${l.c<20?'s-bad':l.c<50?'s-warn':'s-ok'}">${fmt(l.c)}</b></td></tr>`).join('')}</tbody></table></div>`}).join('');
+  const zero=ITEMS.filter(i=>i.bal<=0).length,low=ITEMS.filter(i=>i.bal>0&&status(i)[0]!=='ok').length,res=ITEMS.filter(i=>i.res>0).length;
+  $('#kpis').innerHTML=[[ITEMS.length,'صنف',''],[zero,'رصيد صفر','s-bad'],[low,'منخفض','s-warn'],[res,'محجوز لطلبات','']].map(([v,l,c])=>`<div class="kpi"><div class="v ${c}">${v}</div><div class="l">${l}</div></div>`).join('');
+  chipRow($('#fModel'),[['all','الكل'],['ZMX','زيمكس'],['SHN','شينراي']],fModel,v=>{fModel=v;renderBal()});
+  chipRow($('#fCat'),[['all','الكل'],['cover','كساوي'],['foam','فوم'],['chassis','شاسيهات']],fCat,v=>{fCat=v;renderBal()});
+  const q=$('#fSearch').value.trim().toLowerCase(),lowOnly=$('#fLow').checked;
+  const rows=ITEMS.filter(i=>(fModel==='all'||i.use[fModel]>0)&&(fCat==='all'||i.cat===fCat)&&(!q||i.name.toLowerCase().includes(q)||i.code.toLowerCase().includes(q))&&(!lowOnly||status(i)[0]!=='ok'));
+  let html=`<thead><tr><th>الصنف</th><th>يستخدم في</th><th class="num">افتتاحي</th><th class="num">إضافة</th><th class="num">صرف</th><th class="num">الرصيد</th><th class="num">محجوز</th><th>يكفي (طقم)</th><th></th></tr></thead><tbody>`;
+  let last='';
+  rows.forEach(it=>{if(fCat==='all'&&it.cat!==last){html+=`<tr><td colspan="9" style="background:#eef1ed;font-weight:700">${CATS[it.cat]}</td></tr>`;last=it.cat}
+    const [k,t]=status(it),c=minCov(it),w=it.bal<=0?0:Math.max(3,Math.min(100,c));
+    html+=`<tr><td>${esc(it.name)}<br><span class="code">${esc(it.code||'—')}</span></td><td>${tagM(it)}</td><td class="num muted">${fmt(it.base)}</td><td class="num s-ok">${fmt(it.tin)}</td><td class="num s-bad">${fmt(it.tout)}</td>
+    <td class="num" style="font-size:16px;font-weight:800">${fmt(it.bal)}</td><td class="num s-warn">${it.res?fmt(it.res):''}</td>
+    <td style="font-size:12px">${Object.entries(cover(it)).map(([m,v])=>`${MODELS[m].name} <b>${fmt(v)}</b>`).join('<br>')}</td>
+    <td><div class="bar"><i style="width:${w}%;background:var(--${k==='ok'?'ok':k==='warn'?'warn':'bad'})"></i></div></td></tr>`});
+  $('#balTable').innerHTML=html+'</tbody>';
+}
+$('#fSearch').addEventListener('input',renderBal);$('#fLow').addEventListener('change',renderBal);
+
+/* ---------- log ---------- */
+let lgT='all',lgS='approved';
+$('#lgDays').onchange=()=>{logDays=+$('#lgDays').value;load()};$('#lgQ').addEventListener('input',renderLog);
+function logRows(){const q=$('#lgQ').value.trim();
+  return MOVES.filter(m=>(lgT==='all'||m.type===lgT)&&(lgS==='all'||m.status===lgS)&&(!q||(m.doc_no||'').includes(q)||(m.party||'').includes(q)||(m.note||'').includes(q)||m.by_name.includes(q)||(m.lines||[]).some(l=>ITEM[l.i]&&ITEM[l.i].name.includes(q))))}
+function renderLog(){
+  chipRow($('#lgType'),[['all','الكل'],['in','إضافة'],['out','صرف']],lgT,v=>{lgT=v;renderLog()});
+  chipRow($('#lgStatus'),[['approved','معتمد'],['pending','معلق'],['rejected','مرفوض'],['all','الكل']],lgS,v=>{lgS=v;renderLog()});
+  const rows=logRows();
+  const sIn=rows.filter(r=>r.type==='in').reduce((a,r)=>a+total(r),0),sOut=rows.filter(r=>r.type==='out').reduce((a,r)=>a+total(r),0);
+  $('#lgInfo').innerHTML=`${rows.length} إذن · إضافة <b class="s-ok">${fmt(sIn)}</b> · صرف <b class="s-bad">${fmt(sOut)}</b>`;
+  $('#logList').innerHTML=rows.map(m=>moveCard(m,false)).join('')||'<div class="muted" style="text-align:center;padding:20px">0</div>';
+}
+function exportLog(){
+  const rows=[['رقم','التاريخ','النوع','الحالة','رقم الإذن','الجهة','الكود','الصنف','الكمية','بواسطة','اعتمد','ملاحظات']];
+  logRows().forEach(m=>(m.lines||[]).forEach(l=>{const it=ITEM[l.i]||{};rows.push([m.id,m.move_date,TY[m.type],ST[m.status],m.doc_no,m.party,it.code,it.name,l.q,m.by_name,m.dec_name||'',m.note])}));
+  const cell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const b=new Blob(['﻿'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`حركات المخزن ${today()}.csv`;a.click();
+}
+
+/* ---------- users ---------- */
+let USERS=[];
+async function renderUsers(){
+  $('#uRole').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  try{USERS=await rpc('wh_members',{p_token:TOKEN})}catch(e){$('#uMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`;return}
+  const cnt=r=>USERS.filter(u=>u.role===r&&u.active).length;
+  $('#usersTable').innerHTML=`<thead><tr><th>الاسم</th><th>الدور</th><th>الحالة</th><th></th></tr></thead><tbody>`+
+    USERS.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${ROLES[u.role]}</td><td>${u.active?'<span class="s-ok">نشط</span>':'<span class="muted">موقوف</span>'}</td><td><button class="ghost" onclick="editUser(${u.id})">✎</button></td></tr>`).join('')+
+    `</tbody><tfoot><tr><td colspan="4" class="muted">${Object.entries(ROLES).map(([k,v])=>`${v} ${cnt(k)}`).join(' · ')}</td></tr></tfoot>`;
+}
+function editUser(id){const u=USERS.find(x=>x.id===id)||{id:'',name:'',role:'line',active:true};
+  $('#uId').value=u.id;$('#uName').value=u.name;$('#uRole').value=u.role;$('#uActive').checked=u.active;$('#uPin').value='';
+  $('#uPin').placeholder=u.id?'بدون تغيير':'مطلوب';$('#uMsg').innerHTML='';}
+async function saveUser(){
+  try{await rpc('wh_save_member',{p_token:TOKEN,p_id:$('#uId').value?+$('#uId').value:null,p_name:$('#uName').value,p_role:$('#uRole').value,p_pin:$('#uPin').value||null,p_active:$('#uActive').checked});
+    $('#uMsg').innerHTML='<div class="okmsg">✔</div>';editUser();renderUsers();}
+  catch(e){$('#uMsg').innerHTML=`<div class="err">${esc(/duplicate|unique/i.test(e.message)?'الاسم موجود':errText(e))}</div>`}
+}
+
+TOKEN?boot():toLogin();
+</script>
+</body>
+</html>
