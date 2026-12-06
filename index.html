@@ -171,7 +171,8 @@ th{background:var(--soft);font-size:12px;color:var(--muted);font-weight:600;posi
         <div class="row">
           <input type="hidden" id="uId">
           <div class="fld"><label>الاسم</label><input id="uName" style="width:170px"></div>
-          <div class="fld"><label>الدور</label><select id="uRole"></select></div>
+          <div class="fld"><label>الدور</label><select id="uRole" onchange="uCatToggle()"></select></div>
+          <div class="fld hide" id="uCatBox"><label>نوع المصنع</label><select id="uCat"><option value="chassis">مصنع الشاسيهات</option><option value="foam">مصنع الفوم</option><option value="cover">مصنع الكساوي</option><option value="">كل الأنواع</option></select></div>
           <div class="fld"><label>رقم سري</label><input id="uPin" type="password" inputmode="numeric" style="width:120px" placeholder="بدون تغيير"></div>
           <label class="chip"><input type="checkbox" id="uActive" checked style="vertical-align:middle"> نشط</label>
           <button class="pri" onclick="saveUser()">حفظ</button><button class="ghost" onclick="editUser()">جديد</button>
@@ -189,6 +190,9 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const MODELS={ZMX:{name:'زيمكس',hex:'#1f5fbf'},SHN:{name:'شينراي',hex:'#0d7a55'}};
 const CATS={cover:'كساوي',foam:'فوم',chassis:'شاسيهات'};
 const ROLES={admin:'مدير',warehouse:'أمين مخزن',factory:'المصنع',line:'خط الإنتاج'};
+const FACT={chassis:'مصنع الشاسيهات',foam:'مصنع الفوم',cover:'مصنع الكساوي'};
+const roleName=u=>u.role==='factory'&&FACT[u.cat]?FACT[u.cat]:ROLES[u.role];
+const myCat=()=>ME&&ME.role==='factory'&&FACT[ME.cat]?ME.cat:null;
 const VIEWER_LBL='مشاهدة فقط';
 const ST={pending:'معلق',approved:'معتمد',rejected:'مرفوض',cancelled:'ملغي'};
 const TY={in:'إضافة',out:'صرف'};
@@ -196,7 +200,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US');
 const today=()=>new Date().toLocaleDateString('en-CA');
-const ERR={LOGIN_FAILED:'الاسم أو الرقم السري غير صحيح',LOCKED:'محاولات كثيرة — انتظر 10 دقائق',NOT_ALLOWED:'غير مسموح',NOT_PENDING:'الطلب لم يعد معلقاً',
+const ERR={WRONG_CAT:'صنف خارج نوع المصنع',LOGIN_FAILED:'الاسم أو الرقم السري غير صحيح',LOCKED:'محاولات كثيرة — انتظر 10 دقائق',NOT_ALLOWED:'غير مسموح',NOT_PENDING:'الطلب لم يعد معلقاً',
   BAD_INPUT:'بيانات غير مكتملة (الرقم السري 4 أرقام على الأقل)',NO_LINES:'لا توجد سطور',ALREADY_SETUP:'تم الإعداد من قبل',SELF_LOCKOUT:'لا يمكنك إلغاء صلاحية المدير لنفسك'};
 
 let VIEW=location.hash==='#view';
@@ -273,7 +277,7 @@ function tabsFor(){
   return t;
 }
 function renderNav(){
-  $('#who').textContent=ME.role==='viewer'?'👁 '+VIEWER_LBL:`${ME.name} · ${ROLES[ME.role]}`;
+  $('#who').textContent=ME.role==='viewer'?'👁 '+VIEWER_LBL:`${ME.name} · ${roleName(ME)}`;
   const t=tabsFor();if(!tab||!t.some(x=>x[0]===tab))tab=t[0][0];
   $('#nav').innerHTML=t.map(([k,l])=>`<button data-t="${k}" class="${k===tab?'on':''}">${l}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderNav();render()});
@@ -353,6 +357,8 @@ let mvType=null,lines=[],pkModel='ZMX',pkCat='cover',kitM='ZMX',kitC=new Set(['c
 document.querySelectorAll('#mvType button').forEach(b=>b.onclick=()=>{mvType=b.dataset.v;$('#mvParty').value='';renderNew()});
 function renderNew(){
   if(!isWh())mvType=ME.role==='factory'?'in':'out';else if(!mvType)mvType='out';
+  if(myCat()){pkCat=myCat();kitC=new Set([myCat()]);}
+  $('#pkCat').classList.toggle('hide',!!myCat());$('#kitCats').classList.toggle('hide',!!myCat());
   $('#mvType').classList.toggle('hide',!isWh());
   document.querySelectorAll('#mvType button').forEach(b=>b.classList.toggle('on',b.dataset.v===mvType));
   $('#mvPartyLbl').textContent=mvType==='in'?'من':'إلى';
@@ -419,6 +425,7 @@ function renderBal(){
   $('#kpis').innerHTML=[[ITEMS.length,'صنف',''],[zero,'رصيد صفر','s-bad'],[low,'منخفض','s-warn'],[res,'محجوز لطلبات','']].map(([v,l,c])=>`<div class="kpi"><div class="v ${c}">${v}</div><div class="l">${l}</div></div>`).join('');
   chipRow($('#fModel'),[['all','الكل'],['ZMX','زيمكس'],['SHN','شينراي']],fModel,v=>{fModel=v;renderBal()});
   chipRow($('#fCat'),[['all','الكل'],['cover','كساوي'],['foam','فوم'],['chassis','شاسيهات']],fCat,v=>{fCat=v;renderBal()});
+  $('#fCat').classList.toggle('hide',!!myCat());
   const q=$('#fSearch').value.trim().toLowerCase(),lowOnly=$('#fLow').checked;
   const rows=ITEMS.filter(i=>(fModel==='all'||i.use[fModel]>0)&&(fCat==='all'||i.cat===fCat)&&(!q||i.name.toLowerCase().includes(q)||i.code.toLowerCase().includes(q))&&(!lowOnly||status(i)[0]!=='ok'));
   let html=`<thead><tr><th>الصنف</th><th>يستخدم في</th><th class="num">افتتاحي</th><th class="num">إضافة</th><th class="num">صرف</th><th class="num">الرصيد</th><th class="num">محجوز</th><th>يكفي (طقم)</th><th></th></tr></thead><tbody>`;
@@ -461,14 +468,16 @@ async function renderUsers(){
   try{USERS=await rpc('wh_members',{p_token:TOKEN})}catch(e){$('#uMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`;return}
   const cnt=r=>USERS.filter(u=>u.role===r&&u.active).length;
   $('#usersTable').innerHTML=`<thead><tr><th>الاسم</th><th>الدور</th><th>الحالة</th><th></th></tr></thead><tbody>`+
-    USERS.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${ROLES[u.role]}</td><td>${u.active?'<span class="s-ok">نشط</span>':'<span class="muted">موقوف</span>'}</td><td><button class="ghost" onclick="editUser(${u.id})">✎</button></td></tr>`).join('')+
+    USERS.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${roleName(u)}</td><td>${u.active?'<span class="s-ok">نشط</span>':'<span class="muted">موقوف</span>'}</td><td><button class="ghost" onclick="editUser(${u.id})">✎</button></td></tr>`).join('')+
     `</tbody><tfoot><tr><td colspan="4" class="muted">${Object.entries(ROLES).map(([k,v])=>`${v} ${cnt(k)}`).join(' · ')}</td></tr></tfoot>`;
+  uCatToggle();
 }
-function editUser(id){const u=USERS.find(x=>x.id===id)||{id:'',name:'',role:'line',active:true};
-  $('#uId').value=u.id;$('#uName').value=u.name;$('#uRole').value=u.role;$('#uActive').checked=u.active;$('#uPin').value='';
-  $('#uPin').placeholder=u.id?'بدون تغيير':'مطلوب';$('#uMsg').innerHTML='';}
+function uCatToggle(){$('#uCatBox').classList.toggle('hide',$('#uRole').value!=='factory')}
+function editUser(id){const u=USERS.find(x=>x.id===id)||{id:'',name:'',role:'line',active:true,cat:'chassis'};
+  $('#uId').value=u.id;$('#uName').value=u.name;$('#uRole').value=u.role;$('#uCat').value=u.cat||'';$('#uActive').checked=u.active;$('#uPin').value='';
+  $('#uPin').placeholder=u.id?'بدون تغيير':'مطلوب';$('#uMsg').innerHTML='';uCatToggle();}
 async function saveUser(){
-  try{await rpc('wh_save_member',{p_token:TOKEN,p_id:$('#uId').value?+$('#uId').value:null,p_name:$('#uName').value,p_role:$('#uRole').value,p_pin:$('#uPin').value||null,p_active:$('#uActive').checked});
+  try{await rpc('wh_save_member',{p_token:TOKEN,p_id:$('#uId').value?+$('#uId').value:null,p_name:$('#uName').value,p_role:$('#uRole').value,p_pin:$('#uPin').value||null,p_active:$('#uActive').checked,p_cat:$('#uRole').value==='factory'?$('#uCat').value:null});
     $('#uMsg').innerHTML='<div class="okmsg">✔</div>';editUser();renderUsers();}
   catch(e){$('#uMsg').innerHTML=`<div class="err">${esc(/duplicate|unique/i.test(e.message)?'الاسم موجود':errText(e))}</div>`}
 }
