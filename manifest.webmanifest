@@ -1,0 +1,21 @@
+{
+  "name": "مخزن النصف مصنع",
+  "short_name": "النصف مصنع",
+  "description": "أرصدة وحركات مخزن النصف مصنع لزيمكس وشينراي",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9edef",
+  "theme_color": "#14202b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "الأرصدة", "url": "./#view", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
