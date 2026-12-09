@@ -205,6 +205,12 @@ th{background:var(--soft);font-size:13px;color:var(--muted);font-weight:500;posi
       <div class="fld" style="margin-bottom:14px"><label>الرقم السري</label><input id="lgPin" type="password" inputmode="numeric"></div>
       <button class="pri" style="width:100%" onclick="doLogin()">دخول</button>
     </div>
+    <div id="newPinBox" class="hide">
+      <div class="okmsg" style="margin-bottom:12px">🔑 أول دخول: اختر رقماً سرياً جديداً بدل 1234</div>
+      <div class="fld" style="margin-bottom:10px"><label>الرقم السري الجديد (4 أرقام أو أكثر)</label><input id="npPin" type="password" inputmode="numeric"></div>
+      <div class="fld" style="margin-bottom:14px"><label>تأكيد الرقم السري</label><input id="npPin2" type="password" inputmode="numeric"></div>
+      <button class="pri" style="width:100%" onclick="saveNewPin()">حفظ ودخول</button>
+    </div>
     <div id="loginMsg" style="margin-top:10px"></div>
     <button class="ghost" style="width:100%;margin-top:12px" onclick="startView()">👁 مشاهدة فقط بدون تسجيل</button>
   </div>
@@ -295,7 +301,8 @@ th{background:var(--soft);font-size:13px;color:var(--muted);font-weight:500;posi
           <div class="fld"><label>الاسم</label><input id="uName" style="width:170px"></div>
           <div class="fld"><label>الدور</label><select id="uRole" onchange="uCatToggle()"></select></div>
           <div class="fld hide" id="uCatBox"><label>نوع المصنع</label><select id="uCat"><option value="chassis">مصنع الشاسيهات</option><option value="foam">مصنع الفوم</option><option value="cover">مصنع الكساوي</option><option value="">كل الأنواع</option></select></div>
-          <div class="fld"><label>رقم سري</label><input id="uPin" type="password" inputmode="numeric" style="width:120px" placeholder="بدون تغيير"></div>
+          <div class="fld"><label>رقم سري</label><input id="uPin" type="password" inputmode="numeric" style="width:120px" placeholder="1234"></div>
+          <button class="ghost hide" id="uReset" onclick="resetPin()" title="يرجع الرقم السري 1234 ويطلب تغييره عند الدخول">↺ 1234</button>
           <label class="chip"><input type="checkbox" id="uActive" checked style="vertical-align:middle"> نشط</label>
           <button class="pri" onclick="saveUser()">حفظ</button><button class="ghost" onclick="editUser()">جديد</button>
         </div>
@@ -339,7 +346,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US');
 const today=()=>new Date().toLocaleDateString('en-CA');
 const ERR={WRONG_CAT:'صنف خارج نوع المصنع',LOGIN_FAILED:'الاسم أو الرقم السري غير صحيح',LOCKED:'محاولات كثيرة — انتظر 10 دقائق',NOT_ALLOWED:'غير مسموح',NOT_PENDING:'الطلب لم يعد معلقاً',
-  BAD_INPUT:'بيانات غير مكتملة (الرقم السري 4 أرقام على الأقل)',NO_LINES:'لا توجد سطور',ALREADY_SETUP:'تم الإعداد من قبل',SELF_LOCKOUT:'لا يمكنك إلغاء صلاحية المدير لنفسك'};
+  BAD_INPUT:'بيانات غير مكتملة (الرقم السري 4 أرقام على الأقل)',NO_LINES:'لا توجد سطور',ALREADY_SETUP:'تم الإعداد من قبل',SELF_LOCKOUT:'لا يمكنك إلغاء صلاحية المدير لنفسك',WEAK_PIN:'اختر رقماً سرياً غير 1234 وغير القديم'};
 
 let VIEW=location.hash==='#view';
 let TOKEN=localStorage.getItem('wh_token'), ME=null, ITEMS=[], ITEM={}, MOVES=[], tab=null, logDays=30;
@@ -362,7 +369,7 @@ async function toLogin(){
   $('#appView').classList.add('hide');$('#loginView').classList.remove('hide');$('#loginMsg').innerHTML='';
   $('#loginLane').innerHTML=laneHTML(null,null,null);
   try{const d=await rpc('wh_names');
-    $('#setupBox').classList.toggle('hide',!d.setup);$('#loginBox').classList.toggle('hide',d.setup);
+    $('#setupBox').classList.toggle('hide',!d.setup);$('#loginBox').classList.toggle('hide',d.setup);$('#newPinBox').classList.add('hide');_firstLogin=null;
     $('#lgName').innerHTML=d.names.map(n=>`<option>${esc(n)}</option>`).join('');
     const last=localStorage.getItem('wh_last');if(last&&d.names.includes(last))$('#lgName').value=last;
   }catch(e){$('#loginMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`}
@@ -373,9 +380,22 @@ async function doSetup(){
   try{const d=await rpc('wh_setup',{p_name:n,p_pin:p});start(d)}catch(e){$('#loginMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`}
 }
 async function doLogin(){
-  try{const d=await rpc('wh_login',{p_name:$('#lgName').value,p_pin:$('#lgPin').value});$('#lgPin').value='';start(d)}
+  const pin=$('#lgPin').value;
+  try{const d=await rpc('wh_login',{p_name:$('#lgName').value,p_pin:pin});$('#lgPin').value='';
+    if(d.must_change){_firstLogin={d,pin};$('#loginBox').classList.add('hide');$('#newPinBox').classList.remove('hide');$('#loginMsg').innerHTML='';$('#npPin').focus();return}
+    start(d)}
   catch(e){$('#loginMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`}
 }
+// first login with the default PIN: the user must pick their own before entering
+let _firstLogin=null;
+async function saveNewPin(){
+  const n=$('#npPin').value;
+  if(n!==$('#npPin2').value){$('#loginMsg').innerHTML='<div class="err">الرقم السري غير متطابق</div>';return}
+  try{await rpc('wh_change_pin',{p_token:_firstLogin.d.token,p_old:_firstLogin.pin,p_new:n});
+    $('#npPin').value=$('#npPin2').value='';$('#newPinBox').classList.add('hide');const d=_firstLogin.d;_firstLogin=null;start(d)}
+  catch(e){$('#loginMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`}
+}
+$('#npPin2').addEventListener('keydown',e=>{if(e.key==='Enter')saveNewPin()});
 $('#lgPin').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
 function start(d){TOKEN=d.token;localStorage.setItem('wh_token',TOKEN);localStorage.setItem('wh_last',d.name);boot();}
 async function logout(){
@@ -621,14 +641,16 @@ async function renderUsers(){
   try{USERS=await rpc('wh_members',{p_token:TOKEN})}catch(e){$('#uMsg').innerHTML=`<div class="err">${esc(errText(e))}</div>`;return}
   const cnt=r=>USERS.filter(u=>u.role===r&&u.active).length;
   $('#usersTable').innerHTML=`<thead><tr><th>الاسم</th><th>الدور</th><th>الحالة</th><th></th></tr></thead><tbody>`+
-    USERS.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${roleName(u)}</td><td>${u.active?'<span class="s-ok">نشط</span>':'<span class="muted">موقوف</span>'}</td><td><button class="ghost" onclick="editUser(${u.id})">✎</button></td></tr>`).join('')+
+    USERS.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${roleName(u)}</td><td>${u.active?'<span class="s-ok">نشط</span>':'<span class="muted">موقوف</span>'}${u.must_change?' <span class="muted" title="لم يغيّر الرقم السري الافتراضي بعد">· 🔑 1234</span>':''}</td><td><button class="ghost" onclick="editUser(${u.id})">✎</button></td></tr>`).join('')+
     `</tbody><tfoot><tr><td colspan="4" class="muted">${Object.entries(ROLES).map(([k,v])=>`${v} ${cnt(k)}`).join(' · ')}</td></tr></tfoot>`;
   uCatToggle();
 }
 function uCatToggle(){$('#uCatBox').classList.toggle('hide',$('#uRole').value!=='factory')}
 function editUser(id){const u=USERS.find(x=>x.id===id)||{id:'',name:'',role:'line',active:true,cat:'chassis'};
   $('#uId').value=u.id;$('#uName').value=u.name;$('#uRole').value=u.role;$('#uCat').value=u.cat||'';$('#uActive').checked=u.active;$('#uPin').value='';
-  $('#uPin').placeholder=u.id?'بدون تغيير':'مطلوب';$('#uMsg').innerHTML='';uCatToggle();}
+  $('#uPin').placeholder=u.id?'بدون تغيير':'1234';$('#uReset').classList.toggle('hide',!u.id||u.id===ME_ID());$('#uMsg').innerHTML='';uCatToggle();}
+const ME_ID=()=>(USERS.find(x=>x.name===(ME&&ME.name))||{}).id;
+function resetPin(){$('#uPin').value='1234';saveUser()}
 async function saveUser(){
   try{await rpc('wh_save_member',{p_token:TOKEN,p_id:$('#uId').value?+$('#uId').value:null,p_name:$('#uName').value,p_role:$('#uRole').value,p_pin:$('#uPin').value||null,p_active:$('#uActive').checked,p_cat:$('#uRole').value==='factory'?$('#uCat').value:null});
     $('#uMsg').innerHTML='<div class="okmsg">✔</div>';editUser();renderUsers();}
