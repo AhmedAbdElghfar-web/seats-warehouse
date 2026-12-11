@@ -1,5 +1,5 @@
 // App shell cache so the installed app opens instantly. Data (Supabase RPC, POST) is never cached.
-const V = 'nm-v1';
+const V = 'nm-v2';
 const SHELL = ['./index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -13,10 +13,13 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.hostname.endsWith('supabase.co')) return;
-  // Page: network first, so updates arrive on next open; cached copy if offline.
+  // The explainer video is large and streamed in ranges: always straight from the network.
+  if (url.pathname.endsWith('.mp4') || req.headers.has('range')) return;
+  // Pages: network first, so updates arrive on next open; cached copy of that page if offline.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(V).then(x => x.put('./index.html', c)); return r; })
-      .catch(() => caches.match('./index.html')));
+    const key = /\/video\.html$/.test(url.pathname) ? './video.html' : './index.html';
+    e.respondWith(fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(V).then(x => x.put(key, c)); } return r; })
+      .catch(() => caches.match(key).then(h => h || caches.match('./index.html'))));
     return;
   }
   // Same-origin assets and fonts: cache first.
