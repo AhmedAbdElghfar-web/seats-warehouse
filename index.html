@@ -96,7 +96,8 @@ th{background:var(--soft);font-size:13px;color:var(--muted);font-weight:500;posi
 .tag{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap}
 .tag svg{width:14px;height:14px}
 .t-in{background:#e4f3eb;color:var(--ok)}.t-out{background:#fbe9e7;color:var(--bad)}
-.t-pending{background:#fdf3d6;color:#7a5600}.t-approved{background:#e4f3eb;color:var(--ok)}.t-rejected{background:#fbe9e7;color:var(--bad)}.t-cancelled{background:#eceff1;color:#607d8b}
+.t-pending{background:#fdf3d6;color:#7a5600}.t-approved{background:#e4f3eb;color:var(--ok)}.t-rejected{background:#fbe9e7;color:var(--bad)}.t-cancelled{background:#eceff1;color:#607d8b}.t-torecv{background:#e5edfa;color:#1f4e9a}.t-short{background:#fdf3d6;color:#7a5600}
+.qin{width:78px;padding:4px 6px;text-align:center}.qin.chg{border-color:var(--warn);background:#fff8e6}.was{color:var(--muted);text-decoration:line-through;font-weight:400;margin-inline-end:4px}
 .t-ZMX{background:#e5edfa;color:var(--zmx)}.t-SHN{background:#e1f2ea;color:var(--shn)}
 .s-bad{color:var(--bad)}.s-warn{color:var(--warn)}.s-ok{color:var(--ok)}
 .scroll{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r)}
@@ -231,6 +232,7 @@ th{background:var(--soft);font-size:13px;color:var(--muted);font-weight:500;posi
   <div class="lane" id="lane"></div>
   <main>
     <section id="t-pending"></section>
+    <section id="t-recv"></section>
     <section id="t-new">
       <div class="panel">
         <ol class="steps" id="mvSteps"><li>الصنف</li><li>الكمية</li><li>إرسال</li></ol>
@@ -341,12 +343,13 @@ function renderLane(){
   const me=ME.role==='factory'?'factory':ME.role==='line'?'line':(ME.role==='admin'||ME.role==='warehouse')?'wh':null;
   $('#lane').innerHTML=laneHTML(me,p.filter(m=>m.type==='in').length,p.filter(m=>m.type==='out').length);
 }
-const TABIC={pending:'inbox',new:'plus',bal:'chart',log:'list',users:'users'};
+const TABIC={pending:'inbox',recv:'check',new:'plus',bal:'chart',log:'list',users:'users'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US');
 const today=()=>new Date().toLocaleDateString('en-CA');
 const ERR={WRONG_CAT:'صنف خارج نوع المصنع',LOGIN_FAILED:'الاسم أو الرقم السري غير صحيح',LOCKED:'محاولات كثيرة — انتظر 10 دقائق',NOT_ALLOWED:'غير مسموح',NOT_PENDING:'الطلب لم يعد معلقاً',
-  BAD_INPUT:'بيانات غير مكتملة (الرقم السري 4 أرقام على الأقل)',NO_LINES:'لا توجد سطور',ALREADY_SETUP:'تم الإعداد من قبل',SELF_LOCKOUT:'لا يمكنك إلغاء صلاحية المدير لنفسك',WEAK_PIN:'اختر رقماً سرياً غير 1234 وغير القديم'};
+  BAD_INPUT:'بيانات غير مكتملة (الرقم السري 4 أرقام على الأقل)',NO_LINES:'لا توجد سطور',ALREADY_SETUP:'تم الإعداد من قبل',SELF_LOCKOUT:'لا يمكنك إلغاء صلاحية المدير لنفسك',WEAK_PIN:'اختر رقماً سرياً غير 1234 وغير القديم',
+  BAD_QTY:'الكمية يجب أن تكون بين صفر والكمية المرسلة',NOT_RECEIVABLE:'الإذن غير متاح للاستلام (استُلم من قبل أو لم يُصرف)',NOTE_REQUIRED:'اكتب سبب العجز (3 أحرف على الأقل)'};
 
 let VIEW=location.hash==='#view';
 let TOKEN=localStorage.getItem('wh_token'), ME=null, ITEMS=[], ITEM={}, MOVES=[], tab=null, logDays=30;
@@ -431,6 +434,8 @@ function tabsFor(){
   if(ME.role==='viewer')return [['bal','الأرصدة'],['log','السجل']];
   if(isWh())t.push(['pending',`الطلبات ${pend?`<span class="badge">${pend}</span>`:''}`],['new','حركة جديدة']);
   else t.push(['new',ME.role==='factory'?'توريد للمخزن':'طلب صرف'],['pending',`طلباتي ${pend?`<span class="badge">${pend}</span>`:''}`]);
+  const nr=MOVES.filter(toRecv).length;
+  if(ME.role==='line'||(ME.role==='admin'&&nr))t.splice(1,0,['recv',`استلامات ${nr?`<span class="badge">${nr}</span>`:''}`]);
   t.push(['bal','الأرصدة'],['log','السجل']);
   if(ME.role==='admin')t.push(['users','المستخدمين']);
   return t;
@@ -444,7 +449,7 @@ function renderNav(){
 }
 function render(){
   document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='t-'+tab));
-  ({pending:renderPending,new:renderNew,bal:renderBal,log:renderLog,users:renderUsers})[tab]();
+  ({pending:renderPending,recv:renderRecv,new:renderNew,bal:renderBal,log:renderLog,users:renderUsers})[tab]();
 }
 function chipRow(el,opts,cur,cb){el.innerHTML=opts.map(([v,l])=>`<span class="chip ${v===cur?'on':''}" data-v="${v}">${l}</span>`).join('');
   el.querySelectorAll('.chip').forEach(c=>c.onclick=()=>cb(c.dataset.v));}
@@ -458,7 +463,14 @@ function status(it){const c=minCov(it);if(it.bal<=0)return['bad','نفد'];if(c<
 function capacity(m){let best=Infinity,lim=[];ITEMS.filter(i=>i.kit&&i.use[m]>0).forEach(it=>{const c=Math.floor(Math.max(0,it.bal)/it.use[m]);lim.push({it,c});best=Math.min(best,c)});lim.sort((a,b)=>a.c-b.c);return{n:best===Infinity?0:best,lim}}
 const tagM=it=>usedIn(it).map(m=>`<span class="tag t-${m}">${MODELS[m].name} ×${fmt(it.use[m])}</span>`).join(' ');
 const ago=t=>{const d=new Date(t);return d.toLocaleDateString('en-CA')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})};
-const total=m=>(m.lines||[]).reduce((a,l)=>a+(+l.q),0);
+/* effective quantity: a delivery counts what the warehouse accepted; an issue counts what was issued */
+const lq=l=>+(l.a??l.q);
+const total=m=>(m.lines||[]).reduce((a,l)=>a+lq(l),0);
+const toRecv=m=>m.type==='out'&&m.status==='approved'&&!m.received_at;
+const nShort=m=>(m.lines||[]).filter(l=>l.r!=null&&+l.r<+l.q).length;
+const nCut=m=>(m.lines||[]).filter(l=>l.a!=null&&+l.a<+l.q).length;
+const stLbl=m=>toRecv(m)?'بانتظار استلام الخط':(m.type==='out'&&m.received_at?'تم الاستلام':ST[m.status]);
+const stCls=m=>toRecv(m)?'torecv':m.status;
 
 /* ---------- pending / my requests ---------- */
 let openCards=new Set();
@@ -473,6 +485,8 @@ function renderPending(){
     <div class="kpi"><div class="v s-ok">${pin}</div><div class="l">إضافة</div></div>
     <div class="kpi"><div class="v s-bad">${pout}</div><div class="l">صرف</div></div>
     <div class="kpi"><div class="v">${fmt(list.reduce((a,m)=>a+total(m),0))}</div><div class="l">قطعة</div></div></div>`;
+  const wait=isWh()?MOVES.filter(toRecv):[];
+  if(wait.length)html+=`<div class="muted" style="margin:-4px 0 10px">${ic('line')} ${wait.length} إذن صرف بانتظار تأكيد استلام الخط: ${wait.map(m=>'#'+m.id).join(' · ')}</div>`;
   html+=list.map(m=>moveCard(m,true)).join('')||`<div class="panel">${empty('check','لا توجد طلبات معلقة')}</div>`;
   if(recent.length)html+='<h2 style="font-size:14px;margin:16px 0 8px">آخر طلباتي</h2>'+recent.map(m=>moveCard(m,false)).join('');
   $('#t-pending').innerHTML=html;
@@ -483,28 +497,33 @@ function moveCard(m,actions){
     if(after!==null&&after<0)short++;
     const top=Math.max(it.bal,after||0,1),keep=Math.max(0,Math.min(it.bal,after??0)),chg=Math.abs((after??0)-it.bal);
     const dbar=after===null?'':`<td><div class="bar dbar" title="${fmt(it.bal)} ← ${fmt(after)}"><i style="width:${keep/top*100}%;background:var(--chassis)"></i><i style="width:${Math.min(100,chg/top*100)}%;background:${after<0?'var(--bad)':m.type==='in'?'var(--ok)':'#e8a39c'}"></i></div></td>`;
-    return `<tr style="${after!==null&&after<0?'background:#fbe9e7':''}"><td>${it.cat?catIco(it.cat):''} ${esc(it.name)} <span class="code">${esc(it.code)}</span></td><td class="num"><b>${fmt(l.q)}</b></td>${m.status==='pending'?`<td class="num">${fmt(it.bal)}</td><td class="num ${after<0?'s-bad':''}"><b>${fmt(after)}</b></td>${dbar}`:''}</tr>`}).join('');
+    const accIn=actions&&isWh()&&m.status==='pending'&&m.type==='in';
+    const fin=l.a!=null&&+l.a!==+l.q?+l.a:(l.r!=null&&+l.r!==+l.q?+l.r:null);
+    const qcell=accIn?`<input class="qin acc" type="number" inputmode="decimal" min="0" max="${+l.q}" step="any" value="${+l.q}" data-m="${m.id}" data-i="${esc(l.i)}" data-q="${+l.q}" oninput="this.classList.toggle('chg',+this.value!==+this.dataset.q)" aria-label="الكمية المقبولة"> <span class="muted" style="font-size:11px">من ${fmt(l.q)}</span>`
+      :fin!==null?`<span class="was">${fmt(l.q)}</span><b class="s-warn">${fmt(fin)}</b>`:`<b>${fmt(l.q)}</b>`;
+    return `<tr style="${after!==null&&after<0?'background:#fbe9e7':''}"><td>${it.cat?catIco(it.cat):''} ${esc(it.name)} <span class="code">${esc(it.code)}</span></td><td class="num">${qcell}</td>${m.status==='pending'?`<td class="num">${fmt(it.bal)}</td><td class="num ${after<0?'s-bad':''}"><b>${fmt(after)}</b></td>${dbar}`:''}</tr>`}).join('');
   const route=m.type==='in'?`${ic('factory')}${ic('arrow','ar')}${ic('box')}`:`${ic('box')}${ic('arrow','ar')}${ic('line')}`;
-  const dot=m.status==='approved'?'ok':m.status==='pending'?'wait':'bad';
-  const stepper=`<span class="stepper" title="${ST[m.status]}"><i class="ok"></i><b></b><i class="${dot}"></i></span>`;
+  const dot=toRecv(m)?'wait':m.status==='approved'?'ok':m.status==='pending'?'wait':'bad';
+  const stepper=`<span class="stepper" title="${stLbl(m)}"><i class="ok"></i><b></b><i class="${dot}"></i></span>`;
   const canDecide=actions&&isWh()&&m.status==='pending';
   const canCancel=actions&&m.status==='pending'&&m.by_name===ME.name;
   return `<div class="card k-${m.type} ${openCards.has(m.id)?'open':''}" id="mv${m.id}">
     <div class="hd" onclick="toggleCard(${m.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCard(${m.id})}">
       <span class="route" aria-hidden="true">${route}</span>
-      <span class="tag t-${m.type}">${TY[m.type]}</span>${stepper}<span class="tag t-${m.status}">${ST[m.status]}</span>
+      <span class="tag t-${m.type}">${TY[m.type]}</span>${stepper}<span class="tag t-${stCls(m)}">${stLbl(m)}</span>
       <span class="big">${fmt(total(m))}</span><span class="muted">قطعة · ${(m.lines||[]).length} صنف</span>
-      ${short?`<span class="tag t-rejected">⛔ ${short}</span>`:''}
+      ${short?`<span class="tag t-rejected">⛔ ${short}</span>`:''}${nCut(m)?`<span class="tag t-short">قبول أقل · ${nCut(m)}</span>`:''}${nShort(m)?`<span class="tag t-short">عجز استلام · ${nShort(m)}</span>`:''}
       <div class="sp"></div>
       <span class="muted" style="font-size:12px">#${m.id}${m.doc_no?' · إذن '+esc(m.doc_no):''} · ${esc(m.by_name)} · ${ago(m.created_at)}</span>
     </div>
     <div class="bd">
       ${m.party||m.note?`<div class="muted" style="margin-bottom:6px">${esc([m.party,m.note].filter(Boolean).join(' · '))}</div>`:''}
       ${m.reason?`<div class="err" style="margin-bottom:6px">${esc(m.reason)}</div>`:''}
-      ${m.dec_name&&m.status!=='pending'?`<div class="muted" style="font-size:12px;margin-bottom:6px">${ST[m.status]}: ${esc(m.dec_name)} · ${ago(m.decided_at)}</div>`:''}
+      ${m.dec_name&&m.status!=='pending'?`<div class="muted" style="font-size:12px;margin-bottom:6px">${m.type==='out'&&m.status==='approved'?'اعتماد وصرف':ST[m.status]}: ${esc(m.dec_name)} · ${ago(m.decided_at)}</div>`:''}
+      ${m.received_at?`<div class="muted" style="font-size:12px;margin-bottom:6px">استلام الخط: ${esc(m.rec_name||'')} · ${ago(m.received_at)}${m.recv_note?' · '+esc(m.recv_note):''}</div>`:''}
       <table><thead><tr><th>الصنف</th><th class="num">الكمية</th>${m.status==='pending'?'<th class="num">الرصيد</th><th class="num">بعد</th><th></th>':''}</tr></thead><tbody>${rows}</tbody></table>
       <div class="row" style="margin-top:10px">
-        ${canDecide?`<button class="in" onclick="decide(${m.id},true)" ${short&&m.type==='out'?'disabled':''}>✔ اعتماد</button><button class="out" onclick="decide(${m.id},false)">✕ رفض</button>`:''}
+        ${canDecide?`<button class="in" onclick="decide(${m.id},true)" ${short&&m.type==='out'?'disabled':''}>${m.type==='out'?'✔ اعتماد وصرف':'✔ اعتماد'}</button><button class="out" onclick="decide(${m.id},false)">✕ رفض</button>`:''}
         ${canCancel?`<button onclick="cancelMove(${m.id})">إلغاء الطلب</button>`:''}
         <span id="cm${m.id}"></span>
       </div>
@@ -512,9 +531,63 @@ function moveCard(m,actions){
 }
 function toggleCard(id){openCards.has(id)?openCards.delete(id):openCards.add(id);document.getElementById('mv'+id).classList.toggle('open')}
 async function decide(id,ok){
-  let reason='';if(!ok){reason=prompt('سبب الرفض');if(reason===null)return;}
-  try{await rpc('wh_decide',{p_token:TOKEN,p_move:id,p_approve:ok,p_reason:reason});openCards.delete(id);await load()}
+  let reason='',acc=null;if(!ok){reason=prompt('سبب الرفض');if(reason===null)return;}
+  const m=MOVES.find(x=>x.id===id);
+  if(ok&&m&&m.type==='in'){
+    const ins=[...document.querySelectorAll(`#mv${id} .acc`)];
+    const rows=ins.map(x=>({i:x.dataset.i,q:x.value===''?NaN:+x.value,max:+x.dataset.q}));
+    if(rows.some(r=>!(r.q>=0&&r.q<=r.max))){const el=document.getElementById('cm'+id);if(el)el.innerHTML=`<span class="s-bad">${ERR.BAD_QTY}</span>`;return}
+    const chg=rows.filter(r=>r.q!==r.max);
+    if(chg.length){
+      if(!confirm('سيتم قبول كمية أقل من المرسل في '+chg.length+' صنف:\n'+chg.map(r=>(ITEM[r.i]?ITEM[r.i].name:r.i)+': '+fmt(r.max)+' ← '+fmt(r.q)).join('\n')))return;
+      acc=rows.map(r=>({i:r.i,q:r.q}));
+    }
+  }
+  const args={p_token:TOKEN,p_move:id,p_approve:ok,p_reason:reason};if(acc)args.p_accept=acc;
+  try{await rpc('wh_decide',args);openCards.delete(id);await load()}
   catch(e){const el=document.getElementById('cm'+id);if(el)el.innerHTML=`<span class="s-bad">${esc(errText(e))}</span>`;else alert(errText(e))}
+}
+/* ---------- line receipt ---------- */
+let shortOpen=new Set();
+function renderRecv(){
+  const list=MOVES.filter(toRecv);
+  const done=MOVES.filter(m=>m.type==='out'&&m.received_at).slice(0,10);
+  let html=`<div class="grid g4" style="margin-bottom:12px">
+    <div class="kpi"><div class="v">${list.length}</div><div class="l">بانتظار الاستلام</div></div>
+    <div class="kpi"><div class="v">${fmt(list.reduce((a,m)=>a+total(m),0))}</div><div class="l">قطعة</div></div></div>`;
+  html+=list.map(recvCard).join('')||`<div class="panel">${empty('check','لا يوجد صرف بانتظار الاستلام')}</div>`;
+  if(done.length)html+='<h2 style="font-size:14px;margin:16px 0 8px">آخر الاستلامات</h2>'+done.map(m=>moveCard(m,false)).join('');
+  $('#t-recv').innerHTML=html;
+}
+function recvCard(m){
+  const sh=shortOpen.has(m.id);
+  const rows=(m.lines||[]).map(l=>{const it=ITEM[l.i]||{name:l.i,code:''};
+    return `<tr><td>${it.cat?catIco(it.cat):''} ${esc(it.name)} <span class="code">${esc(it.code)}</span></td><td class="num"><b>${fmt(l.q)}</b></td>${sh?`<td class="num"><input class="qin rcv" type="number" inputmode="decimal" min="0" max="${+l.q}" step="any" value="${+l.q}" data-i="${esc(l.i)}" data-q="${+l.q}" oninput="this.classList.toggle('chg',+this.value!==+this.dataset.q)" aria-label="الكمية المستلمة"></td>`:''}</tr>`}).join('');
+  return `<div class="card k-out open" id="rc${m.id}">
+    <div class="hd"><span class="route" aria-hidden="true">${ic('box')}${ic('arrow','ar')}${ic('line')}</span>
+      <span class="big">${fmt(total(m))}</span><span class="muted">قطعة · ${(m.lines||[]).length} صنف</span><div class="sp"></div>
+      <span class="muted" style="font-size:12px">#${m.id}${m.doc_no?' · إذن '+esc(m.doc_no):''} · صرف: ${esc(m.dec_name||'')} · ${ago(m.decided_at)}</span></div>
+    <div class="bd">
+      <table><thead><tr><th>الصنف</th><th class="num">المصروف</th>${sh?'<th class="num">المستلم فعلاً</th>':''}</tr></thead><tbody>${rows}</tbody></table>
+      ${sh?`<input id="rn${m.id}" placeholder="سبب العجز (مطلوب)" style="margin-top:8px;width:100%">`:''}
+      <div class="row" style="margin-top:10px">
+        ${sh?`<button class="out" onclick="receive(${m.id},true)">تأكيد الاستلام بالعجز</button><button onclick="shortOpen.delete(${m.id});renderRecv()">رجوع</button>`
+            :`<button class="in" onclick="receive(${m.id},false)">✔ استلمت كامل</button><button onclick="shortOpen.add(${m.id});renderRecv()">فيه عجز</button>`}
+        <span id="rm${m.id}"></span>
+      </div></div></div>`;
+}
+async function receive(id,withShort){
+  const msg=t=>{const el=document.getElementById('rm'+id);if(el)el.innerHTML=`<span class="s-bad">${esc(t)}</span>`};
+  const args={p_token:TOKEN,p_move:id};
+  if(withShort){
+    const rows=[...document.querySelectorAll(`#rc${id} .rcv`)].map(x=>({i:x.dataset.i,q:x.value===''?NaN:+x.value,max:+x.dataset.q}));
+    if(rows.some(r=>!(r.q>=0&&r.q<=r.max)))return msg(ERR.BAD_QTY);
+    const sh=rows.filter(r=>r.q<r.max);
+    if(!sh.length)return msg('لم تتغير أي كمية. اضغط رجوع ثم استلمت كامل');
+    const note=($('#rn'+id).value||'').trim();if(note.length<3)return msg(ERR.NOTE_REQUIRED);
+    args.p_short=sh.map(r=>({i:r.i,q:r.q}));args.p_note=note;
+  }
+  try{await rpc('wh_receive',args);shortOpen.delete(id);await load()}catch(e){msg(errText(e))}
 }
 async function cancelMove(id){if(!confirm('إلغاء الطلب #'+id+'؟'))return;try{await rpc('wh_cancel',{p_token:TOKEN,p_move:id});await load()}catch(e){alert(errText(e))}}
 
@@ -627,8 +700,10 @@ function renderLog(){
   $('#logList').innerHTML=rows.map(m=>moveCard(m,false)).join('')||empty('list','لا توجد حركات بهذا الفلتر');
 }
 function exportLog(){
-  const rows=[['رقم','التاريخ','النوع','الحالة','رقم الإذن','الجهة','الكود','الصنف','الكمية','بواسطة','اعتمد','ملاحظات']];
-  logRows().forEach(m=>(m.lines||[]).forEach(l=>{const it=ITEM[l.i]||{};rows.push([m.id,m.move_date,TY[m.type],ST[m.status],m.doc_no,m.party,it.code,it.name,l.q,m.by_name,m.dec_name||'',m.note])}));
+  const rows=[['رقم','التاريخ','النوع','الحالة','رقم الإذن','الجهة','الكود','الصنف','الكمية المرسلة/المصروفة','المقبول','المستلم','العجز','بواسطة','اعتمد','استلم','ملاحظات','سبب العجز']];
+  logRows().forEach(m=>(m.lines||[]).forEach(l=>{const it=ITEM[l.i]||{};
+    const acc=m.type==='in'&&m.status==='approved'?lq(l):'',got=l.r!=null?+l.r:'',gap=l.r!=null?+l.q-(+l.r):'';
+    rows.push([m.id,m.move_date,TY[m.type],stLbl(m),m.doc_no,m.party,it.code,it.name,l.q,acc,got,gap,m.by_name,m.dec_name||'',m.rec_name||'',m.note,m.recv_note||''])}));
   const cell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const b=new Blob(['﻿'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`حركات المخزن ${today()}.csv`;a.click();
